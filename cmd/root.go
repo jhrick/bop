@@ -31,13 +31,13 @@ func RootCommand() *cobra.Command {
 		Short: "Run OpenCode in isolated container.",
 		Long:  "Launch OpenCode in a container using the current working directory as its workspace.",
 		RunE: func(cmd *cobra.Command, args []string) error {
-			if len(args) == 0 {
-				return cmd.Help()
-			}
-
 			if version {
 				fmt.Println(appName, "dev")
 				return nil
+			}
+
+			if len(args) == 0 {
+				return cmd.Help()
 			}
 
 			opts.buildProjectOptions(args)
