@@ -28,8 +28,8 @@ func RootCommand() *cobra.Command {
 
 	c := &cobra.Command{
 		Use:   "bop [project-name]",
-		Short: "Create a new container with OpenCode on current working directory.",
-		Long:  "TODO",
+		Short: "Run OpenCode in isolated container.",
+		Long:  "Launch OpenCode in a container using the current working directory as its workspace.",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if len(args) == 0 {
 				return cmd.Help()
