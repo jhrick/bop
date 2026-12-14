@@ -23,7 +23,6 @@ services:
       - type: bind
         source: ${BOP_PROJECT_DIR}
         target: /workspace
-
       - type: volume
         source: opencode-data
         target: /home/node/.local/share

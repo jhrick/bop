@@ -3,6 +3,8 @@ package cmd
 import (
 	"fmt"
 	"os"
+	"path/filepath"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -10,20 +12,7 @@ import (
 	"github.com/jhrick/bop/internal/container"
 )
 
-type ProjectOptions struct {
-	ProjectName string
-	WorkDir     string
-	ConfigDir   string
-}
-
-const (
-	appName       = "bop"
-	containerName = "harness"
-)
-
 func RootCommand() *cobra.Command {
-	opts := ProjectOptions{}
-
 	var version bool
 
 	c := &cobra.Command{
@@ -32,7 +21,7 @@ func RootCommand() *cobra.Command {
 		Long:  "Launch OpenCode in a container using the current working directory as its workspace.",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if version {
-				fmt.Println(appName, "dev")
+				fmt.Println("bop", "dev")
 				return nil
 			}
 
@@ -40,24 +29,29 @@ func RootCommand() *cobra.Command {
 				return cmd.Help()
 			}
 
-			opts.buildProjectOptions(args)
+			project, err := buildProject(args[0])
+			if err != nil {
+				return err
+			}
 
 			backend, err := container.NewContainerService()
 			if err != nil {
 				return err
 			}
 
-			project, err := opts.toProject(backend)
+			ctx := cmd.Context()
+
+			target, err := backend.Create(ctx, project)
 			if err != nil {
 				return err
 			}
 
-			if err = backend.Up(&project); err != nil {
+			exitCode, err := backend.Exec(ctx, project, target)
+			if err != nil {
 				return err
 			}
-
-			if err = backend.Open(&project); err != nil {
-				return err
+			if exitCode != 0 {
+				return fmt.Errorf("container command exited with status %d", exitCode)
 			}
 
 			return nil
@@ -69,44 +63,37 @@ func RootCommand() *cobra.Command {
 	return c
 }
 
-func (o *ProjectOptions) buildProjectOptions(args []string) error {
-	if valid := container.IsValidProjectName(args[0]); !valid {
-		return fmt.Errorf("invalid project name")
+func buildProject(projectName string) (api.Project, error) {
+	if !isValidName(projectName) {
+		return api.Project{}, fmt.Errorf("invalid project name")
 	}
-	o.ProjectName = args[0]
 
-	pwd, err := os.Getwd()
+	workDir, err := os.Getwd()
 	if err != nil {
-		return fmt.Errorf("failed to get working directory: %w", err)
+		return api.Project{}, fmt.Errorf("failed to get working directory: %w", err)
 	}
-	o.WorkDir = pwd
 
-	configDir, err := os.UserConfigDir()
+	workDir, err = filepath.EvalSymlinks(workDir)
 	if err != nil {
-		return fmt.Errorf("the user configuration directory cannot be loaded: %w", err)
+		return api.Project{}, fmt.Errorf("resolve current directory: %w", err)
 	}
-	o.ConfigDir = configDir
 
-	return nil
+	userConfigDir, err := os.UserConfigDir()
+	if err != nil {
+		return api.Project{}, fmt.Errorf("the user configuration directory cannot be loaded: %w", err)
+	}
+
+	return api.Project{
+		Name:          projectName,
+		WorkDir:       workDir,
+		ConfigDir:     userConfigDir,
+		ContainerName: projectName + "-" + api.DefaultContainerSuffix,
+	}, nil
 }
 
-func (o *ProjectOptions) toProject(backend api.ProjectLoader) (api.Project, error) {
-	loadOpts := api.ProjectLoadOptions{
-		ProjectName: o.ProjectName,
-		WorkingDir:  o.WorkDir,
-		ConfigDir:   o.ConfigDir,
+func isValidName(name string) bool {
+	if name == "" || strings.ContainsAny(name, " \t\n\r/\\") {
+		return false
 	}
-
-	envs := os.Environ()
-	envs = append(envs, o.envs()...)
-
-	return backend.LoadOpts(loadOpts, envs)
-}
-
-func (o *ProjectOptions) envs() []string {
-	return []string{
-		fmt.Sprintf("%s=%s", api.ConfigDir, o.ConfigDir),
-		fmt.Sprintf("%s=%d", api.UID, os.Geteuid()),
-		fmt.Sprintf("%s=%d", api.GID, os.Getgid()),
-	}
+	return true
 }

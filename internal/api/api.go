@@ -1,43 +1,60 @@
 package api
 
-import _ "embed"
+import (
+	"context"
+	_ "embed"
+	"os"
+	"path/filepath"
+	"strconv"
+)
 
-type ProjectLoadOptions struct {
-	ProjectName string
-	WorkingDir  string
-	ConfigDir   string
+const (
+	DefaultAppDirName      = "bop"
+	DefaultContainerSuffix = "harness"
+)
+
+type Templates struct {
+	Dockerfile []byte
+	ComposeYML []byte
 }
 
 type Project struct {
 	Name          string
-	ContainerName string
-	WorkingDir    string
+	WorkDir       string
 	ConfigDir     string
-
-	Environment []string
+	ContainerName string
+	Templates     Templates
 }
 
-type Container interface {
-	Lifecycle
-	ProjectLoader
+func (p Project) Env() []string {
+	uid, gid := currentUserIDs()
+	appDir := filepath.Join(p.ConfigDir, DefaultAppDirName)
+
+	return []string{
+		ProjectDir + "=" + p.WorkDir,
+		ConfigDir + "=" + appDir,
+		ContainerName + "=" + p.ContainerName,
+		UID + "=" + strconv.Itoa(uid),
+		GID + "=" + strconv.Itoa(gid),
+	}
+}
+
+type Container struct {
+	ID          string
+	Name        string
+	ProjectName string
+	WorkDir     string
 }
 
 type Lifecycle interface {
-	Up(*Project) error
-	Open(*Project) error
+	Compose
 }
 
-type ProjectLoader interface {
-	LoadOpts(ProjectLoadOptions, []string) (Project, error)
+type Compose interface {
+	Create(ctx context.Context, project Project) (Container, error)
+	Exec(ctx context.Context, project Project, target Container) (int, error)
 }
 
-//go:embed templates/Dockerfile
-var DockerfileTemplate string
-
-//go:embed templates/compose.yml
-var ComposeTemplate string
-
-const (
-	ComposeFile = "compose.yml"
-	Dockerfile  = "Dockerfile"
-)
+func currentUserIDs() (int, int) {
+	return os.Getuid(), os.Getgid()
+}
