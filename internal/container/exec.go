@@ -7,6 +7,7 @@ import (
 
 	"github.com/docker/cli/cli/streams"
 	composeapi "github.com/docker/compose/v5/pkg/api"
+
 	"github.com/jhrick/bop/internal/api"
 )
 

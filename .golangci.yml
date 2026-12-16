@@ -1,0 +1,34 @@
+version: "2"
+
+run:
+  timeout: 5m
+  tests: true
+
+formatters:
+  enable:
+    - goimports
+    - gofumpt
+  settings:
+    goimports:
+      local-prefixes:
+        - github.com/jhrick/bop
+
+linters:
+  enable:
+    - govet
+    - staticcheck
+    - errcheck
+    - ineffassign
+    - unused
+    - errorlint
+    - misspell
+    - copyloopvar
+  settings:
+    errorlint:
+      errorf: true
+      asserts: true
+      comparison: true
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0

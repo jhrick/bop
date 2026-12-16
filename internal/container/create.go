@@ -8,8 +8,9 @@ import (
 
 	composego "github.com/compose-spec/compose-go/v2/cli"
 	composeapi "github.com/docker/compose/v5/pkg/api"
-	"github.com/jhrick/bop/internal/api"
 	"github.com/moby/moby/client"
+
+	"github.com/jhrick/bop/internal/api"
 )
 
 func (c *compose) create(ctx context.Context, project api.Project) (api.Container, error) {
